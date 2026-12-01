@@ -1,10 +1,13 @@
 export type FaceShape = "oval" | "round" | "square" | "heart" | "oblong" | "diamond";
+export type HairType = "lurus" | "bergelombang" | "ikal" | "keriting";
 
 export interface Recommendation {
+  code?: string;
   name: string;
   description?: string;
   reason?: string;
   image_url?: string;
+  hair_types?: HairType[];
 }
 
 export interface PredictionResult {

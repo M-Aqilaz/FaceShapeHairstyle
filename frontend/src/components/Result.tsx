@@ -1,6 +1,11 @@
 import { useState } from "react";
-import { FACE_SHAPES } from "../data";
-import type { PredictionResult, Recommendation } from "../types";
+import {
+  FACE_SHAPES,
+  filterRecommendationsByHairType,
+  HAIR_TYPE_KEYS,
+  HAIR_TYPES,
+} from "../data";
+import type { HairType, PredictionResult, Recommendation } from "../types";
 
 interface Props {
   result: PredictionResult;
@@ -9,9 +14,15 @@ interface Props {
 }
 
 export default function Result({ result, preview, onReset }: Props) {
+  const [hairType, setHairType] = useState<HairType | "all">("all");
   const info = FACE_SHAPES[result.face_shape];
   const pct = Math.round(result.confidence);
-  const [topRec, ...otherRecs] = result.recommendations;
+  const filteredRecs = filterRecommendationsByHairType(
+    result.face_shape,
+    hairType,
+    result.recommendations,
+  );
+  const [topRec, ...otherRecs] = filteredRecs;
 
   return (
     <div className="space-y-10 sm:space-y-12">
@@ -166,15 +177,78 @@ export default function Result({ result, preview, onReset }: Props) {
             </h2>
           </div>
           <p className="text-xs text-slate-500 sm:text-right sm:text-sm">
-            Dipilih untuk menyeimbangkan proporsi wajah <strong className="text-slate-800">{info.label}</strong>.
+            Dipilih untuk menyeimbangkan proporsi wajah <strong className="text-slate-800">{info.label}</strong>
+            {hairType !== "all" && (
+              <>
+                {" "}· Rambut <strong className="text-sky-800">{HAIR_TYPES[hairType].label}</strong>
+              </>
+            )}
+            .
             {!result.recommendationsFromBackend && (
               <span className="ml-1 text-xs text-slate-400">(katalog lokal)</span>
             )}
           </p>
         </div>
 
+        {/* Filter Jenis Rambut (Berdasarkan Artikel) */}
+        <div className="mb-5 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs sm:p-4">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                Filter Jenis Rambut
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                {hairType === "all"
+                  ? "Pilih jenis rambut Anda untuk menyaring model potongan yang paling sesuai."
+                  : HAIR_TYPES[hairType].description}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter jenis rambut">
+              <button
+                type="button"
+                onClick={() => setHairType("all")}
+                className={`rounded-lg px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-wider transition ${
+                  hairType === "all"
+                    ? "bg-slate-900 font-semibold text-white"
+                    : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                Semua ({filterRecommendationsByHairType(result.face_shape, "all", result.recommendations).length})
+              </button>
+              {HAIR_TYPE_KEYS.map((key) => {
+                const active = hairType === key;
+                const count = filterRecommendationsByHairType(
+                  result.face_shape,
+                  key,
+                  result.recommendations,
+                ).length;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setHairType(key)}
+                    className={`rounded-lg px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-wider transition ${
+                      active
+                        ? "bg-sky-700 font-semibold text-white"
+                        : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    {HAIR_TYPES[key].label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
         {/* Pilihan Utama (Kartu Besar) */}
-        {topRec && <FeaturedRecCard rec={topRec} />}
+        {topRec ? (
+          <FeaturedRecCard rec={topRec} />
+        ) : (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+            Belum ada model potongan yang cocok untuk kombinasi ini. Coba pilih <strong>Semua</strong>.
+          </div>
+        )}
 
         {/* Rekomendasi Lainnya */}
         {otherRecs.length > 0 && (
@@ -285,11 +359,33 @@ function FeaturedRecCard({ rec }: { rec: Recommendation }) {
 
         <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-7">
           <div>
-            <h3 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-              {rec.name}
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                {rec.name}
+              </h3>
+              {rec.code && (
+                <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] text-slate-500">
+                  {rec.code}
+                </span>
+              )}
+            </div>
             {rec.description && (
               <p className="mt-2 text-sm leading-relaxed text-slate-600">{rec.description}</p>
+            )}
+            {rec.hair_types && rec.hair_types.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[9.5px] uppercase tracking-wider text-slate-400">
+                  Jenis Rambut:
+                </span>
+                {rec.hair_types.map((ht) => (
+                  <span
+                    key={ht}
+                    className="rounded-md border border-sky-200/80 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800"
+                  >
+                    {HAIR_TYPES[ht]?.label ?? ht}
+                  </span>
+                ))}
+              </div>
             )}
           </div>
 
@@ -335,12 +431,29 @@ function CompactRecCard({ rec, index }: { rec: Recommendation; index: number }) 
 
       <div className="flex min-w-0 flex-1 flex-col justify-between p-4">
         <div>
-          <p className="font-mono text-[9.5px] uppercase tracking-widest text-slate-400">
-            Rekomendasi #{index + 1}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono text-[9.5px] uppercase tracking-widest text-slate-400">
+              Rekomendasi #{index + 1}
+            </p>
+            {rec.code && (
+              <span className="font-mono text-[9.5px] text-slate-400">{rec.code}</span>
+            )}
+          </div>
           <h3 className="mt-0.5 text-base font-bold tracking-tight text-slate-900">{rec.name}</h3>
           {rec.description && (
             <p className="mt-1 text-xs leading-relaxed text-slate-600">{rec.description}</p>
+          )}
+          {rec.hair_types && rec.hair_types.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {rec.hair_types.map((ht) => (
+                <span
+                  key={ht}
+                  className="rounded border border-sky-200/70 bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-800"
+                >
+                  {HAIR_TYPES[ht]?.label ?? ht}
+                </span>
+              ))}
+            </div>
           )}
         </div>
 

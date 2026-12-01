@@ -26,6 +26,7 @@ wheels/
 
 # Model artifacts and datasets
 backend/models/trained_face_shape_svm.pkl
+backend/models/face_shape_svm.pkl
 FaceShapeDataset/
 *.zip
 *.lfs*

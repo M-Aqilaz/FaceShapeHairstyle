@@ -43,10 +43,12 @@ function toRecs(value: unknown): Recommendation[] {
       const name = pick(o, ["name", "style", "title", "label"]);
       if (!name) return null;
       return {
+        code: pick(o, ["code"]) as string | undefined,
         name: String(name),
         description: pick(o, ["description", "desc", "detail"]) as string | undefined,
         reason: pick(o, ["reason", "why", "alasan"]) as string | undefined,
         image_url: pick(o, ["image_url", "image", "img", "photo_url"]) as string | undefined,
+        hair_types: Array.isArray(o.hair_types) ? (o.hair_types as Recommendation["hair_types"]) : undefined,
       };
     })
     .filter((r): r is Recommendation => r !== null);

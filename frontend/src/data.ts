@@ -1,4 +1,13 @@
-import type { FaceShape, FaceShapeInfo, Recommendation } from "./types";
+import type { FaceShape, FaceShapeInfo, HairType, Recommendation } from "./types";
+
+export const HAIR_TYPES: Record<HairType, { code: string; label: string; description: string }> = {
+  lurus: { code: "T001", label: "Lurus", description: "Helai rambut jatuh lurus alami tanpa gelombang." },
+  bergelombang: { code: "T002", label: "Bergelombang", description: "Memiliki pola gelombang lembut berbentuk huruf S." },
+  ikal: { code: "T003", label: "Ikal", description: "Gelombang lebih tegas dan bervolume alami." },
+  keriting: { code: "T004", label: "Keriting", description: "Pola ikal rapat atau spiral dengan tekstur penuh." },
+};
+
+export const HAIR_TYPE_KEYS = Object.keys(HAIR_TYPES) as HairType[];
 
 export const APP = {
   name: "Hairmory",
@@ -94,7 +103,162 @@ export const FACE_SHAPES: Record<FaceShape, FaceShapeInfo> = {
 
 export const SHAPE_KEYS = Object.keys(FACE_SHAPES) as FaceShape[];
 
+export interface HairstyleRule extends Recommendation {
+  code: string;
+  face_shapes: FaceShape[];
+  hair_types: HairType[];
+}
+
+/** 15 Model Gaya Rambut berdasarkan artikel Widodo dkk. (2023) - Metode Forward Chaining. */
+export const HAIRSTYLE_RULES: HairstyleRule[] = [
+  {
+    code: "M001",
+    name: "Undercut",
+    face_shapes: ["oval", "round", "heart", "diamond", "oblong"],
+    hair_types: ["lurus", "bergelombang", "ikal", "keriting"],
+    description: "Bagian samping dan belakang dipotong tipis dengan bagian atas lebih panjang.",
+    reason: "Memberi kontras rapi antara sisi kepala dan bagian atas tanpa menambah lebar pipi.",
+    image_url: "/images/hairstyles/undercut.webp",
+  },
+  {
+    code: "M002",
+    name: "French Crop",
+    face_shapes: ["oval", "round", "heart", "square", "oblong"],
+    hair_types: ["lurus", "bergelombang", "keriting"],
+    description: "Poni pendek bertekstur dengan sisi kepala dipotong rapi.",
+    reason: "Membingkai dahi dengan rapi dan menjaga keseimbangan proporsi wajah.",
+    image_url: "/images/hairstyles/french_crop.webp",
+  },
+  {
+    code: "M003",
+    name: "Slick Back",
+    face_shapes: ["oval", "heart", "square"],
+    hair_types: ["lurus", "bergelombang", "ikal"],
+    description: "Rambut disisir ke belakang secara rapi dengan tampilan bersih.",
+    reason: "Menonjolkan struktur dahi dan garis rahang secara tegas dan profesional.",
+    image_url: "/images/hairstyles/slick_back.webp",
+  },
+  {
+    code: "M004",
+    name: "Pompadour",
+    face_shapes: ["oval", "square"],
+    hair_types: ["lurus", "bergelombang"],
+    description: "Volume tinggi di bagian depan yang disisir ke atas dan ke belakang.",
+    reason: "Menambah dimensi vertikal sehingga wajah terlihat lebih proporsional.",
+    image_url: "/images/hairstyles/pompadour.webp",
+  },
+  {
+    code: "M005",
+    name: "Crew Cut",
+    face_shapes: ["oval", "round", "heart", "square", "diamond", "oblong"],
+    hair_types: ["lurus", "bergelombang", "ikal", "keriting"],
+    description: "Potongan pendek rapi mengikuti kontur kepala dengan bagian atas sedikit lebih panjang.",
+    reason: "Praktis, bersih, dan cocok untuk hampir semua jenis rambut serta bentuk wajah.",
+    image_url: "/images/hairstyles/crew_cut.webp",
+  },
+  {
+    code: "M006",
+    name: "Comb Over",
+    face_shapes: ["oval", "round", "heart", "diamond"],
+    hair_types: ["lurus", "bergelombang", "ikal", "keriting"],
+    description: "Rambut disisir menyamping dengan transisi samping yang rapi.",
+    reason: "Memberi garis asimetris yang menyeimbangkan proporsi pipi dan dahi.",
+    image_url: "/images/hairstyles/comb_over.webp",
+  },
+  {
+    code: "M007",
+    name: "Side Part",
+    face_shapes: ["oval", "round", "square", "diamond", "oblong"],
+    hair_types: ["lurus", "bergelombang", "ikal", "keriting"],
+    description: "Belahan samping klasik dengan potongan rapi dan terstruktur.",
+    reason: "Menciptakan keseimbangan visual yang rapi dan mudah disesuaikan dengan tekstur rambut.",
+    image_url: "/images/hairstyles/side_part.webp",
+  },
+  {
+    code: "M008",
+    name: "Quiff",
+    face_shapes: ["oval", "round", "heart", "diamond"],
+    hair_types: ["lurus", "bergelombang", "ikal"],
+    description: "Bagian depan diangkat ke atas dengan tekstur alami yang bervolume.",
+    reason: "Memberi tinggi visual pada bagian atas kepala untuk menyeimbangkan wajah.",
+    image_url: "/images/hairstyles/quiff.webp",
+  },
+  {
+    code: "M009",
+    name: "Fade",
+    face_shapes: ["oval", "round"],
+    hair_types: ["lurus", "bergelombang", "ikal"],
+    description: "Gradasi potongan tipis dari bagian bawah menuju bagian atas yang lebih tebal.",
+    reason: "Merampingkan sisi kepala dan memberi kesan wajah lebih panjang.",
+  },
+  {
+    code: "M010",
+    name: "Short Sides",
+    face_shapes: ["oval", "round", "heart", "diamond"],
+    hair_types: ["lurus", "bergelombang", "ikal"],
+    description: "Sisi kanan-kiri dipotong pendek rapi sementara bagian atas dibiarkan natural.",
+    reason: "Menjaga lebar samping tetap terkontrol agar proporsi wajah terlihat seimbang.",
+  },
+  {
+    code: "M011",
+    name: "Buzz Cut",
+    face_shapes: ["oval", "round", "heart", "diamond", "square"],
+    hair_types: ["lurus", "bergelombang", "ikal"],
+    description: "Potongan sangat pendek dan seragam di seluruh kepala.",
+    reason: "Menonjolkan fitur wajah dan garis rahang secara bersih tanpa perlu penataan rumit.",
+  },
+  {
+    code: "M012",
+    name: "Caesar Cut",
+    face_shapes: ["oval", "round", "heart"],
+    hair_types: ["lurus", "bergelombang", "ikal"],
+    description: "Potongan pendek dengan poni rata pendek di bagian dahi.",
+    reason: "Membantu menyamarkan dahi lebar dan menjaga tampilan tetap ringkas.",
+  },
+  {
+    code: "M013",
+    name: "Mohawk",
+    face_shapes: ["oval", "heart", "square"],
+    hair_types: ["lurus", "bergelombang", "ikal", "keriting"],
+    description: "Bagian tengah rambut dibiarkan lebih tebal dan tinggi dengan sisi tipis.",
+    reason: "Memberi aksen vertikal tegas yang menonjolkan karakter wajah.",
+  },
+  {
+    code: "M014",
+    name: "Textured Crop",
+    face_shapes: ["oval", "round", "heart", "diamond", "oblong"],
+    hair_types: ["lurus", "bergelombang", "ikal", "keriting"],
+    description: "Potongan pendek bertekstur layer dengan poni natural.",
+    reason: "Memanfaatkan tekstur alami rambut untuk menambah dimensi dan melembutkan sudut wajah.",
+    image_url: "/images/hairstyles/textured_crop.webp",
+  },
+  {
+    code: "M015",
+    name: "Spiky",
+    face_shapes: ["oval", "round", "square"],
+    hair_types: ["lurus", "bergelombang", "ikal"],
+    description: "Potongan pendek berujung runcing ke atas untuk tampilan dinamis.",
+    reason: "Menambah volume ke atas sehingga wajah terlihat lebih tegas dan proporsional.",
+  },
+];
+
+/** Rekomendasi berdasarkan bentuk wajah & jenis rambut (aturan Forward Chaining artikel). */
+export function filterRecommendationsByHairType(
+  shape: FaceShape,
+  hairType: HairType | "all",
+  baseRecs?: Recommendation[],
+): Recommendation[] {
+  const source: Recommendation[] =
+    baseRecs && baseRecs.length > 0 && baseRecs.some((r) => r.hair_types?.length)
+      ? baseRecs
+      : HAIRSTYLE_RULES.filter((r) => r.face_shapes.includes(shape));
+
+  if (hairType === "all") return source;
+  return source.filter((r) => !r.hair_types || r.hair_types.includes(hairType));
+}
+
 /** Rekomendasi cadangan bila endpoint backend tidak tersedia. */
 export function fallbackRecommendations(shape: FaceShape): Recommendation[] {
-  return FACE_SHAPES[shape]?.fallback ?? [];
+  const matched = HAIRSTYLE_RULES.filter((r) => r.face_shapes.includes(shape));
+  return matched.length ? matched : (FACE_SHAPES[shape]?.fallback ?? []);
 }

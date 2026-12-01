@@ -1,5 +1,5 @@
-from typing import Any, Dict
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from typing import Any, Dict, Optional
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 
 from backend.app.services.feature_service import extract_hog_features
 from backend.app.services.image_service import process_image, validate_file
@@ -53,13 +53,16 @@ async def upload_image(file: UploadFile = File(...)) -> Dict[str, Any]:
 
 
 @router.post("/analysis/predict")
-async def predict_image(file: UploadFile = File(...)) -> Dict[str, Any]:
+async def predict_image(
+    file: UploadFile = File(...),
+    hair_type: Optional[str] = Form(None),
+) -> Dict[str, Any]:
     """
     Full pipeline endpoint:
     1. Upload validation (Week 13)
     2. HOG feature extraction (Week 14)
     3. Model prediction (Week 14)
-    4. Recommendations mapping (Week 14)
+    4. Recommendations mapping (Week 14) + optional hair_type filter
     """
     content = await file.read()
     validate_file(file, content)
@@ -76,7 +79,7 @@ async def predict_image(file: UploadFile = File(...)) -> Dict[str, Any]:
     confidence = prediction["confidence"]
 
     # 4. Hair Recommendations Mapping
-    shape_info = get_shape_info(face_shape) or {}
+    shape_info = get_shape_info(face_shape, hair_type) or {}
     recommendations = shape_info.get("recommendations", [])
 
     return {
@@ -91,13 +94,16 @@ async def predict_image(file: UploadFile = File(...)) -> Dict[str, Any]:
 
 
 @router.get("/recommendations/{face_shape}")
-def get_recommendations(face_shape: str) -> Dict[str, Any]:
+def get_recommendations(
+    face_shape: str,
+    hair_type: Optional[str] = Query(None, description="Filter jenis rambut: lurus, bergelombang, ikal, keriting"),
+) -> Dict[str, Any]:
     """
-    Returns hair style recommendations for a specific face shape.
+    Returns hair style recommendations for a specific face shape (and optional hair type).
     Deliverable for Week 14: Data rekomendasi untuk lima kategori dan sumber/aturan.
     """
     canonical_shape = normalize_face_shape(face_shape)
-    shape_info = get_shape_info(canonical_shape)
+    shape_info = get_shape_info(canonical_shape, hair_type)
 
     if not shape_info:
         raise HTTPException(
@@ -107,6 +113,7 @@ def get_recommendations(face_shape: str) -> Dict[str, Any]:
 
     return {
         "face_shape": canonical_shape,
+        "hair_type": hair_type,
         "label": shape_info["label"],
         "blurb": shape_info.get("blurb", ""),
         "description": shape_info["description"],
