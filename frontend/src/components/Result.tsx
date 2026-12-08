@@ -2,10 +2,12 @@ import { useState } from "react";
 import {
   FACE_SHAPES,
   filterRecommendationsByHairType,
+  GENDER_KEYS,
+  GENDERS,
   HAIR_TYPE_KEYS,
   HAIR_TYPES,
 } from "../data";
-import type { HairType, PredictionResult, Recommendation } from "../types";
+import type { Gender, HairType, PredictionResult, Recommendation } from "../types";
 
 interface Props {
   result: PredictionResult;
@@ -14,12 +16,14 @@ interface Props {
 }
 
 export default function Result({ result, preview, onReset }: Props) {
+  const [gender, setGender] = useState<Gender>("male");
   const [hairType, setHairType] = useState<HairType | "all">("all");
   const info = FACE_SHAPES[result.face_shape];
   const pct = Math.round(result.confidence);
   const filteredRecs = filterRecommendationsByHairType(
     result.face_shape,
     hairType,
+    gender,
     result.recommendations,
   );
   const [topRec, ...otherRecs] = filteredRecs;
@@ -177,7 +181,8 @@ export default function Result({ result, preview, onReset }: Props) {
             </h2>
           </div>
           <p className="text-xs text-slate-500 sm:text-right sm:text-sm">
-            Dipilih untuk menyeimbangkan proporsi wajah <strong className="text-slate-800">{info.label}</strong>
+            Dipilih untuk wajah <strong className="text-slate-800">{info.label}</strong> ·{" "}
+            <strong className="text-slate-800">{GENDERS[gender].shortLabel}</strong>
             {hairType !== "all" && (
               <>
                 {" "}· Rambut <strong className="text-sky-800">{HAIR_TYPES[hairType].label}</strong>
@@ -190,8 +195,44 @@ export default function Result({ result, preview, onReset }: Props) {
           </p>
         </div>
 
-        {/* Filter Jenis Rambut (Berdasarkan Artikel) */}
-        <div className="mb-5 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs sm:p-4">
+        {/* Filter Gender (Default: Cowo) & Jenis Rambut */}
+        <div className="mb-5 space-y-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs sm:p-4">
+          <div className="flex flex-col justify-between gap-2.5 border-b border-slate-100 pb-3 sm:flex-row sm:items-center">
+            <div>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                Kategori Gaya
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Pilih rekomendasi potongan rambut untuk Cowo atau Cewe (default: Cowo).
+              </p>
+            </div>
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1" role="group" aria-label="Pilih kategori cowo atau cewe">
+              {GENDER_KEYS.map((g) => {
+                const active = gender === g;
+                const count = filterRecommendationsByHairType(
+                  result.face_shape,
+                  "all",
+                  g,
+                  result.recommendations,
+                ).length;
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setGender(g)}
+                    className={`rounded-lg px-3.5 py-1.5 font-mono text-[10.5px] uppercase tracking-wider transition ${
+                      active
+                        ? "bg-slate-900 font-semibold text-white shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {GENDERS[g].shortLabel} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
               <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-slate-500">
@@ -213,13 +254,14 @@ export default function Result({ result, preview, onReset }: Props) {
                     : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                Semua ({filterRecommendationsByHairType(result.face_shape, "all", result.recommendations).length})
+                Semua ({filterRecommendationsByHairType(result.face_shape, "all", gender, result.recommendations).length})
               </button>
               {HAIR_TYPE_KEYS.map((key) => {
                 const active = hairType === key;
                 const count = filterRecommendationsByHairType(
                   result.face_shape,
                   key,
+                  gender,
                   result.recommendations,
                 ).length;
                 return (

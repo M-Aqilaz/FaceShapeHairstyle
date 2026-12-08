@@ -1,8 +1,10 @@
 export type FaceShape = "oval" | "round" | "square" | "heart" | "oblong" | "diamond";
 export type HairType = "lurus" | "bergelombang" | "ikal" | "keriting";
+export type Gender = "male" | "female";
 
 export interface Recommendation {
   code?: string;
+  gender?: Gender;
   name: string;
   description?: string;
   reason?: string;

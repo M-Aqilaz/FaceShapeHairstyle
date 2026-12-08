@@ -105,22 +105,64 @@ export default function Uploader({ onSubmit, onBack, disabled, autoCamera, initi
     setFile(f);
   }, []);
 
-  const capture = useCallback(() => {
+  const capture = useCallback(async () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return;
-    const canvas = document.createElement("canvas");
-    // Potong bujur sangkar 1:1 di tengah (fokus pada kepala & hilangkan background samping)
-    const size = Math.min(video.videoWidth, video.videoHeight);
-    const sx = (video.videoWidth - size) / 2;
-    const sy = (video.videoHeight - size) / 2;
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext("2d")!;
-    // Efek cermin (mirroring) agar hasil jepretan sama persis dengan preview cermin selfie
-    ctx.translate(canvas.width, 0);
-    ctx.scale(-1, 1);
-    ctx.drawImage(video, sx, sy, size, size, 0, 0, size, size);
-    canvas.toBlob(
+
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+
+    // 1. Gambar frame kamera secara penuh dengan efek cermin (mirroring)
+    const fullCanvas = document.createElement("canvas");
+    fullCanvas.width = vw;
+    fullCanvas.height = vh;
+    const fullCtx = fullCanvas.getContext("2d")!;
+    fullCtx.translate(vw, 0);
+    fullCtx.scale(-1, 1);
+    fullCtx.drawImage(video, 0, 0, vw, vh);
+
+    // 2. Tentukan area crop wajah dengan margin cukup agar MediaPipe backend tetap mendapat padding ~20%
+    const minDim = Math.min(vw, vh);
+    let cropSize = Math.round(minDim * 0.84);
+    let cx = vw / 2;
+    let cy = vh / 2;
+
+    const FaceDetectorCtor = (
+      window as unknown as {
+        FaceDetector?: new (opts?: { fastMode?: boolean; maxDetectedFaces?: number }) => {
+          detect: (img: CanvasImageSource) => Promise<Array<{ boundingBox: DOMRectReadOnly }>>;
+        };
+      }
+    ).FaceDetector;
+
+    if (FaceDetectorCtor) {
+      try {
+        const detector = new FaceDetectorCtor({ fastMode: true, maxDetectedFaces: 1 });
+        const faces = await detector.detect(fullCanvas);
+        if (faces.length > 0) {
+          const box = faces[0].boundingBox;
+          // Tambah padding ~37% per sisi (1.75x) agar dahi, rahang, dan margin MediaPipe tetap utuh
+          cropSize = Math.round(Math.max(box.width, box.height) * 1.75);
+          cx = box.x + box.width / 2;
+          cy = box.y + box.height / 2;
+        }
+      } catch {
+        // Fallback ke area tengah jika FaceDetector tidak tersedia/gagal
+      }
+    }
+
+    cropSize = Math.min(cropSize, minDim);
+    const sx = Math.max(0, Math.min(vw - cropSize, Math.round(cx - cropSize / 2)));
+    const sy = Math.max(0, Math.min(vh - cropSize, Math.round(cy - cropSize / 2)));
+
+    // 3. Salin hanya bagian wajah yang sudah di-crop
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = cropSize;
+    outCanvas.height = cropSize;
+    const outCtx = outCanvas.getContext("2d")!;
+    outCtx.drawImage(fullCanvas, sx, sy, cropSize, cropSize, 0, 0, cropSize, cropSize);
+
+    outCanvas.toBlob(
       (blob) => {
         if (blob) accept(new File([blob], `kamera-${Date.now()}.jpg`, { type: "image/jpeg" }));
       },
@@ -186,35 +228,35 @@ export default function Uploader({ onSubmit, onBack, disabled, autoCamera, initi
       : "Pilih atau seret file gambar JPEG/PNG (maks. 8 MB).";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header Page */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-end">
         <div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-widest text-sky-800">
+          <span className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-widest text-sky-800">
             <span className="h-1.5 w-1.5 rounded-full bg-sky-600" />
             Langkah 1 · Pengambilan Foto Wajah
           </span>
-          <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="mt-1.5 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
             Posisikan Wajah Anda di Dalam Garis Pandu
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">
             Ambil foto langsung lewat kamera, atau unggah gambar dari perangkat.
           </p>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-600 shadow-2xs">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-slate-600 shadow-2xs">
             <span className={`h-1.5 w-1.5 rounded-full ${preview || camReady ? "bg-emerald-500" : "bg-amber-400"}`} />
             {preview ? "Foto Siap" : camReady ? "Kamera Siap" : tab === "upload" ? "Mode Unggah" : "Menunggu Kamera"}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50/80 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-sky-800">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-sky-800">
             Privasi Aktif
           </span>
         </div>
       </div>
 
       {/* Main 2-Column Workspace */}
-      <div className="grid items-start gap-6 lg:grid-cols-12">
+      <div className="grid items-start gap-5 lg:grid-cols-12">
         {/* Left: Camera / Upload Card */}
         <div className="lg:col-span-8">
           <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
@@ -264,13 +306,13 @@ export default function Uploader({ onSubmit, onBack, disabled, autoCamera, initi
             </div>
 
             {/* Main Viewport */}
-            <div className="p-3 sm:p-4">
+            <div className="p-2.5 sm:p-3">
               {preview ? (
                 <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-950">
                   <img
                     src={preview}
                     alt="Preview foto wajah"
-                    className="mx-auto aspect-[4/3] max-h-[440px] w-full object-contain"
+                    className="mx-auto h-[min(52vh,380px)] w-full object-contain sm:h-[min(56vh,420px)]"
                   />
                   <div className="pointer-events-none absolute left-3 top-3">
                     <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900/80 px-2.5 py-1 font-mono text-[10px] text-white backdrop-blur">
@@ -280,7 +322,7 @@ export default function Uploader({ onSubmit, onBack, disabled, autoCamera, initi
                   </div>
                 </div>
               ) : tab === "camera" ? (
-                <div className="relative aspect-[4/3] min-h-[300px] w-full overflow-hidden rounded-xl bg-slate-900">
+                <div className="relative h-[min(52vh,380px)] w-full overflow-hidden rounded-xl bg-slate-900 sm:h-[min(56vh,420px)]">
                   {camErr ? (
                     <div className="flex h-full flex-col items-center justify-center px-6 text-center text-white">
                       <div className="grid h-12 w-12 place-items-center rounded-full bg-slate-800 text-slate-300">
@@ -376,7 +418,7 @@ export default function Uploader({ onSubmit, onBack, disabled, autoCamera, initi
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => e.key === "Enter" && inputRef.current?.click()}
-                  className={`flex aspect-[4/3] min-h-[280px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 text-center transition ${
+                  className={`flex h-[min(52vh,380px)] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 text-center transition sm:h-[min(56vh,420px)] ${
                     dragging
                       ? "border-sky-500 bg-sky-50/70"
                       : "border-slate-200 bg-slate-50/70 hover:border-sky-400 hover:bg-sky-50/30"

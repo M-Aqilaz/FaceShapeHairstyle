@@ -117,7 +117,7 @@ export default function App() {
         </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-6 sm:px-6 sm:pb-24 sm:pt-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-4 sm:px-6 sm:pb-16 sm:pt-6">
         {error && step === "upload" && (
           <div role="alert" className="mx-auto mb-5 max-w-xl rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             <strong className="font-semibold">Klasifikasi gagal. </strong>

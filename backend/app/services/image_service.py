@@ -1,7 +1,8 @@
 import io
 import logging
+import math
 from pathlib import Path
-from typing import Tuple
+from typing import Dict, Optional, Tuple
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 from fastapi import HTTPException, UploadFile, status
@@ -82,6 +83,49 @@ def crop_face_with_mediapipe(image: Image.Image, padding: float = 0.20) -> Image
     left = (w - min_dim) // 2
     top = (h - min_dim) // 2
     return image.crop((left, top, left + min_dim, top + min_dim))
+
+
+def extract_face_geometry(content: bytes) -> Optional[Dict[str, float]]:
+    """
+    Menghitung rasio geometri wajah (tinggi/lebar, rasio dahi, tulang pipi, dan rahang)
+    dari 478 landmark MediaPipe FaceLandmarker untuk membantu kalibrasi prediksi SVM.
+    """
+    global _FACE_LANDMARKER
+    if _FACE_LANDMARKER is None:
+        return None
+
+    try:
+        image = Image.open(io.BytesIO(content)).convert("RGB")
+        w, h = image.size
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.array(image))
+        results = _FACE_LANDMARKER.detect(mp_image)
+        if not results or not results.face_landmarks:
+            return None
+
+        lms = results.face_landmarks[0]
+
+        def dist(i: int, j: int) -> float:
+            dx = (lms[i].x - lms[j].x) * w
+            dy = (lms[i].y - lms[j].y) * h
+            return math.hypot(dx, dy)
+
+        face_h = dist(10, 152)       # Dahi atas (10) ke dagu (152)
+        cheek_w = dist(234, 454)     # Lebar tulang pipi terluar
+        forehead_w = dist(54, 284)   # Lebar dahi
+        jaw_w = dist(172, 397)       # Lebar sudut rahang
+
+        if cheek_w <= 1e-3 or jaw_w <= 1e-3:
+            return None
+
+        return {
+            "hw_ratio": face_h / cheek_w,
+            "forehead_to_cheek": forehead_w / cheek_w,
+            "jaw_to_cheek": jaw_w / cheek_w,
+            "forehead_to_jaw": forehead_w / jaw_w,
+        }
+    except Exception as exc:
+        logger.warning(f"Gagal mengekstrak geometri wajah MediaPipe: {exc}")
+        return None
 
 
 def validate_file(file: UploadFile, content: bytes) -> None:

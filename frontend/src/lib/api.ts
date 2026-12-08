@@ -44,6 +44,8 @@ function toRecs(value: unknown): Recommendation[] {
       if (!name) return null;
       return {
         code: pick(o, ["code"]) as string | undefined,
+        gender: (pick(o, ["gender"]) as Recommendation["gender"]) ??
+          (String(name).startsWith("Wanita:") ? "female" : "male"),
         name: String(name),
         description: pick(o, ["description", "desc", "detail"]) as string | undefined,
         reason: pick(o, ["reason", "why", "alasan"]) as string | undefined,

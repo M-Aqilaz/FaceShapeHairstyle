@@ -1,6 +1,6 @@
 import logging
 from pathlib import Path
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 import joblib
 import numpy as np
 from sklearn.calibration import CalibratedClassifierCV
@@ -79,12 +79,41 @@ def get_model() -> Any:
     return _MODEL
 
 
+def _geometry_probabilities(geo: Dict[str, float]) -> Dict[str, float]:
+    """
+    Menghitung distribusi probabilitas berbasis rasio geometri landmark MediaPipe
+    untuk menyeimbangkan bias gradien HOG terhadap pencahayaan/rambut.
+    """
+    hw = geo["hw_ratio"]
+    f_c = geo["forehead_to_cheek"]
+    j_c = geo["jaw_to_cheek"]
+    f_j = geo["forehead_to_jaw"]
+
+    def gauss(val: float, target: float, sigma: float) -> float:
+        return float(np.exp(-0.5 * ((val - target) / sigma) ** 2))
+
+    raw = {
+        "oval": gauss(hw, 1.32, 0.09) * gauss(f_c, 0.88, 0.07) * gauss(j_c, 0.78, 0.07),
+        "round": gauss(hw, 1.15, 0.09) * gauss(j_c, 0.81, 0.08) * gauss(f_c, 0.87, 0.07),
+        "square": gauss(hw, 1.24, 0.09) * gauss(j_c, 0.88, 0.07) * gauss(f_c, 0.90, 0.07),
+        "heart": gauss(hw, 1.28, 0.10) * gauss(f_j, 1.18, 0.10) * gauss(j_c, 0.73, 0.07),
+        "oblong": gauss(hw, 1.46, 0.10) * gauss(j_c, 0.82, 0.08) * gauss(f_c, 0.89, 0.07),
+        "diamond": gauss(hw, 1.31, 0.10) * gauss(f_c, 0.81, 0.07) * gauss(j_c, 0.74, 0.07),
+    }
+
+    total = sum(raw.values())
+    if total <= 1e-9:
+        return {c: 1.0 / len(CLASSES) for c in CLASSES}
+    return {k: v / total for k, v in raw.items()}
+
+
 def predict_face_shape(
     features: np.ndarray,
     orig_dimensions: Tuple[int, int],
+    geometry: Optional[Dict[str, float]] = None,
 ) -> Dict[str, Any]:
     """
-    Predicts face shape using HOG features and aspect ratio geometry.
+    Predicts face shape using HOG features and optional MediaPipe landmark geometry.
     Returns:
         {
             "face_shape": "oval",
@@ -106,6 +135,17 @@ def predict_face_shape(
         probabilities = [1.0 if c == pred else 0.0 for c in classes]
 
     prob_dict = {str(cls_name): float(prob) for cls_name, prob in zip(classes, probabilities)}
+
+    # Gabungkan probabilitas HOG-SVM dengan rasio geometri landmark bila wajah terdeteksi
+    if geometry:
+        geo_probs = _geometry_probabilities(geometry)
+        blended = {
+            cls_name: 0.45 * prob_dict.get(cls_name, 0.0) + 0.55 * geo_probs.get(cls_name, 0.0)
+            for cls_name in classes
+        }
+        total = sum(blended.values())
+        if total > 1e-9:
+            prob_dict = {k: v / total for k, v in blended.items()}
 
     best_shape = str(max(prob_dict, key=prob_dict.get))
     raw_confidence = prob_dict[best_shape]

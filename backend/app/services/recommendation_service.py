@@ -36,6 +36,21 @@ HAIR_TYPE_SYNONYMS: Dict[str, str] = {
     "kriting": "keriting",
 }
 
+GENDER_SYNONYMS: Dict[str, str] = {
+    "male": "male",
+    "pria": "male",
+    "cowo": "male",
+    "cowok": "male",
+    "lakilaki": "male",
+    "man": "male",
+    "female": "female",
+    "wanita": "female",
+    "cewe": "female",
+    "cewek": "female",
+    "perempuan": "female",
+    "woman": "female",
+}
+
 # Basis pengetahuan 15 model gaya rambut pria (M001-M015) dari artikel + koleksi gaya rambut wanita
 HAIRSTYLE_CATALOG: List[Dict[str, Any]] = [
     {
@@ -117,7 +132,7 @@ HAIRSTYLE_CATALOG: List[Dict[str, Any]] = [
         "hair_types": ["lurus", "bergelombang", "ikal"],
         "description": "Gradasi potongan tipis dari bagian bawah menuju bagian atas yang lebih tebal.",
         "reason": "Merampingkan sisi kepala dan memberi kesan wajah lebih panjang.",
-        "image_url": None,
+        "image_url": "/images/hairstyles/undercut.webp",
     },
     {
         "code": "M010",
@@ -126,7 +141,7 @@ HAIRSTYLE_CATALOG: List[Dict[str, Any]] = [
         "hair_types": ["lurus", "bergelombang", "ikal"],
         "description": "Sisi kanan-kiri dipotong pendek rapi sementara bagian atas dibiarkan natural.",
         "reason": "Menjaga lebar samping tetap terkontrol agar proporsi wajah terlihat seimbang.",
-        "image_url": None,
+        "image_url": "/images/hairstyles/crew_cut.webp",
     },
     {
         "code": "M011",
@@ -135,7 +150,7 @@ HAIRSTYLE_CATALOG: List[Dict[str, Any]] = [
         "hair_types": ["lurus", "bergelombang", "ikal"],
         "description": "Potongan sangat pendek dan seragam di seluruh kepala.",
         "reason": "Menonjolkan fitur wajah dan garis rahang secara bersih tanpa perlu penataan rumit.",
-        "image_url": None,
+        "image_url": "/images/hairstyles/crew_cut.webp",
     },
     {
         "code": "M012",
@@ -144,7 +159,7 @@ HAIRSTYLE_CATALOG: List[Dict[str, Any]] = [
         "hair_types": ["lurus", "bergelombang", "ikal"],
         "description": "Potongan pendek dengan poni rata pendek di bagian dahi.",
         "reason": "Membantu menyamarkan dahi lebar dan menjaga tampilan tetap ringkas.",
-        "image_url": None,
+        "image_url": "/images/hairstyles/french_crop.webp",
     },
     {
         "code": "M013",
@@ -153,7 +168,7 @@ HAIRSTYLE_CATALOG: List[Dict[str, Any]] = [
         "hair_types": ["lurus", "bergelombang", "ikal", "keriting"],
         "description": "Bagian tengah rambut dibiarkan lebih tebal dan tinggi dengan sisi tipis.",
         "reason": "Memberi aksen vertikal tegas yang menonjolkan karakter wajah.",
-        "image_url": None,
+        "image_url": "/images/hairstyles/quiff.webp",
     },
     {
         "code": "M014",
@@ -171,7 +186,7 @@ HAIRSTYLE_CATALOG: List[Dict[str, Any]] = [
         "hair_types": ["lurus", "bergelombang", "ikal"],
         "description": "Potongan pendek berujung runcing ke atas untuk tampilan dinamis.",
         "reason": "Menambah volume ke atas sehingga wajah terlihat lebih tegas dan proporsional.",
-        "image_url": None,
+        "image_url": "/images/hairstyles/textured_crop.webp",
     },
     # Koleksi gaya rambut wanita
     {
@@ -442,21 +457,34 @@ def normalize_hair_type(hair_input: Optional[str]) -> Optional[str]:
     return HAIR_TYPE_SYNONYMS.get(key)
 
 
+def normalize_gender(gender_input: Optional[str]) -> str:
+    if not gender_input:
+        return "male"
+    key = str(gender_input).strip().lower().replace("-", "").replace("_", "").replace(" ", "")
+    return GENDER_SYNONYMS.get(key, "male")
+
+
 def get_recommendations_for_shape(
     shape_input: str,
     hair_type_input: Optional[str] = None,
+    gender_input: Optional[str] = "male",
 ) -> List[Dict[str, Any]]:
     canonical_shape = normalize_face_shape(shape_input)
     canonical_hair = normalize_hair_type(hair_type_input)
+    canonical_gender = normalize_gender(gender_input)
 
     results: List[Dict[str, Any]] = []
     for item in HAIRSTYLE_CATALOG:
+        item_gender = item.get("gender") or ("female" if item["name"].startswith("Wanita:") else "male")
+        if item_gender != canonical_gender:
+            continue
         if canonical_shape not in item["face_shapes"]:
             continue
         if canonical_hair and canonical_hair not in item["hair_types"]:
             continue
         rec: Dict[str, Any] = {
             "name": item["name"],
+            "gender": item_gender,
             "description": item["description"],
             "reason": item["reason"],
             "image_url": item["image_url"],
@@ -471,6 +499,7 @@ def get_recommendations_for_shape(
 def get_shape_info(
     shape_input: str,
     hair_type_input: Optional[str] = None,
+    gender_input: Optional[str] = "male",
 ) -> Optional[Dict[str, Any]]:
     canonical = normalize_face_shape(shape_input)
     base = RECOMMENDATIONS_DATA.get(canonical)
@@ -478,5 +507,5 @@ def get_shape_info(
         return None
     return {
         **base,
-        "recommendations": get_recommendations_for_shape(canonical, hair_type_input),
+        "recommendations": get_recommendations_for_shape(canonical, hair_type_input, gender_input),
     }
